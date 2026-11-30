@@ -46,8 +46,8 @@ def bajar(url, intentos=4):
             cab = {"User-Agent": "MaestrObra-espejo", "Cache-Control": "no-cache"}
             if url.startswith(ORIGEN + "/") and os.environ.get("CF_ACCESS_CLIENT_ID"):
                 # 30-11-2026: la web principal está tras Cloudflare Access; GitHub entra con su token de servicio
-                cab["CF-Access-Client-Id"] = os.environ["CF_ACCESS_CLIENT_ID"]
-                cab["CF-Access-Client-Secret"] = os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
+                cab["CF-Access-Client-Id"] = os.environ["CF_ACCESS_CLIENT_ID"].strip()
+                cab["CF-Access-Client-Secret"] = os.environ.get("CF_ACCESS_CLIENT_SECRET", "").strip()
             req = urllib.request.Request(url, headers=cab)
             with urllib.request.urlopen(req, timeout=90) as r:
                 ULTIMA["estado"] = r.status
@@ -72,7 +72,16 @@ def version_de(url):
         return None
 
 
+def revisar_llave():
+    # 30-11-2026: dice si las claves de Cloudflare Access tienen la forma correcta, sin mostrarlas
+    i = os.environ.get("CF_ACCESS_CLIENT_ID", "")
+    s = os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
+    print(f"Clave CF_ACCESS_CLIENT_ID: {len(i)} caracteres, acaba en .access: {i.strip().endswith('.access')}, espacios o saltos: {i != i.strip()}")
+    print(f"Clave CF_ACCESS_CLIENT_SECRET: {len(s)} caracteres, empieza por cfast_: {s.strip().startswith('cfast_')}, espacios o saltos: {s != s.strip()}")
+
+
 def hace_falta():
+    revisar_llave()
     crudo = leer("version.json")
     try:
         web = json.loads(crudo).get("version")
