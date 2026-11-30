@@ -46,7 +46,10 @@ def bajar(url, intentos=4):
             cab = {"User-Agent": "MaestrObra-espejo", "Cache-Control": "no-cache"}
             if url.startswith(ORIGEN + "/") and os.environ.get("CF_ACCESS_CLIENT_ID"):
                 # 30-11-2026: la web principal está tras Cloudflare Access; GitHub entra con su token de servicio
-                cab["CF-Access-Client-Id"] = os.environ["CF_ACCESS_CLIENT_ID"].strip()
+                cid = os.environ["CF_ACCESS_CLIENT_ID"].strip()
+                if not cid.endswith(".access"):  # el ID de Cloudflare siempre acaba en .access
+                    cid += ".access"
+                cab["CF-Access-Client-Id"] = cid
                 cab["CF-Access-Client-Secret"] = os.environ.get("CF_ACCESS_CLIENT_SECRET", "").strip()
             req = urllib.request.Request(url, headers=cab)
             with urllib.request.urlopen(req, timeout=90) as r:
