@@ -37,11 +37,16 @@ CAMBIOS_RE = [  # enlaces fijos a la web de Cloudflare que en el espejo apuntan 
 ]
 
 
+ULTIMA = {}  # 30-11-2026: lo que contestó la última descarga, para poder ver qué falla
+
+
 def bajar(url, intentos=4):
     for i in range(intentos):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "MaestrObra-espejo", "Cache-Control": "no-cache"})
             with urllib.request.urlopen(req, timeout=90) as r:
+                ULTIMA["estado"] = r.status
+                ULTIMA["cabeceras"] = dict(r.headers)
                 return r.read()
         except Exception as e:
             if i == intentos - 1:
@@ -63,7 +68,14 @@ def version_de(url):
 
 
 def hace_falta():
-    web = json.loads(leer("version.json")).get("version")
+    crudo = leer("version.json")
+    try:
+        web = json.loads(crudo).get("version")
+    except ValueError:
+        print(f"version.json NO es JSON. Estado {ULTIMA.get('estado')} · {len(crudo)} bytes")
+        print(f"Cabeceras: {ULTIMA.get('cabeceras')}")
+        print(f"Principio: {crudo[:600]!r}")
+        raise SystemExit(1)
     esp = version_de("https://" + DOMINIO)
     si = (web != esp) or os.environ.get("FORZAR") == "1"
     print(f"Web publicada: {web} · espejo: {esp} -> {'hay que copiar' if si else 'ya esta al dia'}")
