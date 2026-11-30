@@ -81,6 +81,11 @@ def revisar_llave():
     s = os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
     print(f"Clave CF_ACCESS_CLIENT_ID: {len(i)} caracteres, acaba en .access: {i.strip().endswith('.access')}, espacios o saltos: {i != i.strip()}")
     print(f"Clave CF_ACCESS_CLIENT_SECRET: {len(s)} caracteres, empieza por cfast_: {s.strip().startswith('cfast_')}, espacios o saltos: {s != s.strip()}")
+    i2 = i.strip()
+    if i2.endswith(".access"):
+        i2 = i2[:-7]
+    print(f"El ID es el del token espejo-github: {hashlib.sha256(i2.encode()).hexdigest() == '8af65a8ae6299fff665f8ad4662cf1a66ef23fba248e5aae55b6a43c4b03f1e9'}")
+    print(f"El secreto empieza como el del token espejo-github: {hashlib.sha256(s.strip()[:42].encode()).hexdigest() == 'b44e9a4c6606abf5a5532d3e10cd030d9aebe4f364fef0f9d030acfc66a04d22'}")
 
 
 def hace_falta():
