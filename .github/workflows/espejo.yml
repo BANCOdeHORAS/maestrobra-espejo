@@ -23,6 +23,9 @@ concurrency:
 jobs:
   espejo:
     runs-on: ubuntu-latest
+    env:  # 30-11-2026: llave de Cloudflare Access para leer la web protegida (secretos del repositorio)
+      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
     timeout-minutes: 45
     environment:
       name: github-pages
