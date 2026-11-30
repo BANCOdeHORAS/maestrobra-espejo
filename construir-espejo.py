@@ -43,7 +43,12 @@ ULTIMA = {}  # 30-11-2026: lo que contestó la última descarga, para poder ver 
 def bajar(url, intentos=4):
     for i in range(intentos):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MaestrObra-espejo", "Cache-Control": "no-cache"})
+            cab = {"User-Agent": "MaestrObra-espejo", "Cache-Control": "no-cache"}
+            if url.startswith(ORIGEN + "/") and os.environ.get("CF_ACCESS_CLIENT_ID"):
+                # 30-11-2026: la web principal está tras Cloudflare Access; GitHub entra con su token de servicio
+                cab["CF-Access-Client-Id"] = os.environ["CF_ACCESS_CLIENT_ID"]
+                cab["CF-Access-Client-Secret"] = os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
+            req = urllib.request.Request(url, headers=cab)
             with urllib.request.urlopen(req, timeout=90) as r:
                 ULTIMA["estado"] = r.status
                 ULTIMA["cabeceras"] = dict(r.headers)
@@ -74,6 +79,8 @@ def hace_falta():
     except ValueError:
         print(f"version.json NO es JSON. Estado {ULTIMA.get('estado')} · {len(crudo)} bytes")
         print(f"Cabeceras: {ULTIMA.get('cabeceras')}")
+        if b"Cloudflare Access" in crudo[:3000]:
+            print("La web pide entrar por Cloudflare Access: faltan o no valen los secretos CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET del repositorio.")
         print(f"Principio: {crudo[:600]!r}")
         raise SystemExit(1)
     esp = version_de("https://" + DOMINIO)
