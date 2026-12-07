@@ -44,7 +44,8 @@ async function web() {
   for (let i = 0; i < paginas.length; i += 8) {
     await Promise.all(paginas.slice(i, i + 8).map(async p => {
       const r = await pedir(PRINCIPAL + '/' + encodeURI(p), CF);
-      if (r.status !== 200 || !/<html|<!doctype/i.test(r.texto.slice(0, 2000))) malas.push(p + ' (' + r.status + ')');
+      const ini = r.texto.slice(0, 3000);   // algunas páginas (venta/) empiezan directamente por <title>, sin <!doctype>: valen igual
+      if (r.status !== 200 || !/<(html|!doctype|head|title|meta|body)\b/i.test(ini) || /Cloudflare Access|cloudflareaccess\.com/i.test(ini)) malas.push(p + ' (' + r.status + ')');
     }));
   }
   if (malas.length) graves.push('Web principal: ' + malas.length + ' página(s) no abren: ' + malas.slice(0, 10).join(', '));
