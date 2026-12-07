@@ -1,0 +1,33 @@
+# OFILIC · comprobación desde la nube (07-12-2026). Corre aunque el ordenador de la oficina esté apagado.
+# Cada mañana y después de cada publicación (la avisa publicar.ps1). Solo lee: web principal y todas sus páginas,
+# copia de reserva, las apps en Chrome, Firefox, Safari de iPhone y Chrome de Android, y que sin cuenta no se vea nada privado.
+# Si algo falla sale en rojo y GitHub manda un correo. El resumen está en la propia ejecución (Actions › Comprobación).
+name: Comprobación
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: comprobacion
+  cancel-in-progress: true
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Navegadores
+        run: |
+          npm init -y >/dev/null
+          npm install playwright@1.49.1 --no-audit --no-fund
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Comprobar
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: node comprobar-nube.js
