@@ -24,7 +24,7 @@ jobs:
       - name: Navegadores
         run: |
           npm init -y >/dev/null
-          npm install playwright@1.49.1 --no-audit --no-fund
+          npm install playwright@1 --no-audit --no-fund   # la última 1.x, como UniversalCheck en la oficina (sabe instalar en el Ubuntu actual de GitHub)
           npx playwright install --with-deps chromium firefox webkit
       - name: Comprobar
         env:
