@@ -47,7 +47,7 @@ jobs:
             -d "{\"clave\":\"copia:github\",\"estado\":{\"codigo\":$COD,\"run\":\"${{ github.run_id }}\"},\"updated_at\":\"$(date -u +%FT%TZ)\"}"
           { echo '```'; grep -v -i "key\|clave" salida.txt | tail -n 15; echo "código: $COD"; ls -la salida; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $COD
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: hashFiles('salida/*.enc') != ''
         with:
           name: copia-base-cifrada
