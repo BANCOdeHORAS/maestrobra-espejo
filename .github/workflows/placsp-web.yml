@@ -1,7 +1,12 @@
-# OFILIC · PLAN B de la Plataforma desde la nube (09-12-2026). De momento solo PRUEBA (--verificar: 2 fichas, no sube nada).
-# Si la Plataforma deja entrar desde GitHub, se le añadirá la clave de la base (secreto) y hará lo mismo que la oficina.
+# OFILIC · PLAN B de la Plataforma desde la nube (09-12-2026). Sin depender del PC de la oficina.
+# Laborables 6:40, 11:40 y 14:10 (Madrid): si el fichero oficial lleva más de 30 h parado, lee la web con tacto y sube lo que falte.
+# Si el fichero oficial va bien, no hace nada. Necesita el secreto SUPABASE_SERVICE_KEY (lo pone Salva).
 name: Plan B Plataforma
 on:
+  schedule:
+    - cron: "40 5 * * 1-5"
+    - cron: "40 10 * * 1-5"
+    - cron: "10 13 * * 1-5"
   workflow_dispatch:
     inputs:
       args:
@@ -9,15 +14,26 @@ on:
         default: "--verificar"
 permissions:
   contents: read
+concurrency:
+  group: planb
+  cancel-in-progress: false
 jobs:
   planb:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    env:
+      TZ: Europe/Madrid
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - name: Memoria de pasadas anteriores
+        uses: actions/cache@v4
+        with:
+          path: relevo/estado-web.json
+          key: planb-${{ github.run_id }}
+          restore-keys: planb-
       - name: Chrome de verdad
         run: |
           npm init -y >/dev/null
@@ -28,5 +44,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           mkdir -p relevo && cp relevo-web.js relevo/
-          xvfb-run -a node relevo/relevo-web.js ${{ inputs.args }} || true
+          ARGS="${{ inputs.args }}"; [ -z "$ARGS" ] && ARGS="--vigilante --max=150"
+          if [ -z "$SUPABASE_SERVICE_KEY" ] && [ "$ARGS" = "${ARGS/--verificar/}" ]; then echo "Falta el secreto SUPABASE_SERVICE_KEY: paso a --verificar"; ARGS="--verificar"; fi
+          xvfb-run -a node relevo/relevo-web.js $ARGS || true
           echo '```' >> $GITHUB_STEP_SUMMARY; cat relevo/ultimo-relevo-web.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
