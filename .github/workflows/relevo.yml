@@ -34,15 +34,21 @@ jobs:
             nube/2_RadarObra/relevo/relevo.log
           key: relevo-${{ github.run_id }}
           restore-keys: relevo-
+      - name: Chrome de verdad (para los documentos)
+        run: |
+          npm init -y >/dev/null
+          npm install playwright@1 --no-audit --no-fund
+          npx playwright install --with-deps chrome
       - name: Relevo
         env:
+          RELEVO_CHROME: "1"
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           mkdir -p nube/2_RadarObra/relevo nube/2_RadarObra/config
           cp relevo-plataforma.js nube/2_RadarObra/relevo/
           printf 'SUPABASE_SERVICE_KEY=%s\n' "$SUPABASE_SERVICE_KEY" > "$RUNNER_TEMP/radar.env"
           set +e
-          RELEVO_ENV="$RUNNER_TEMP/radar.env" node nube/2_RadarObra/relevo/relevo-plataforma.js ${{ inputs.modo }} > salida.txt 2>&1
+          RELEVO_ENV="$RUNNER_TEMP/radar.env" NODE_PATH="$PWD/node_modules" xvfb-run -a node nube/2_RadarObra/relevo/relevo-plataforma.js ${{ inputs.modo }} > salida.txt 2>&1
           COD=$?
           set -e
           rm -f "$RUNNER_TEMP/radar.env"
