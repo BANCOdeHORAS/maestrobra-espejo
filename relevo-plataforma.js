@@ -94,8 +94,40 @@ async function borrarStorage(env, rutas) {
   const r = await fetch(env.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/relevo-docs', { method: 'DELETE', headers: cab(env, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: rutas }) });
   if (!r.ok) throw new Error('Storage ' + r.status + ' al borrar');
 }
+// 09-12-2026 · en GitHub (RELEVO_CHROME=1) los documentos se piden con Chrome de verdad, como el plan B: la Plataforma
+// rechaza las peticiones sueltas desde esas máquinas, pero no a un navegador normal. En la oficina sigue como siempre.
+let chromePg = null;
+async function chrome() {
+  if (chromePg) return chromePg;
+  const { chromium } = require('playwright');
+  const nav = await chromium.launch({ channel: 'chrome', headless: false, args: ['--disable-blink-features=AutomationControlled', '--no-first-run', '--no-default-browser-check'] });
+  const ctx = await nav.newContext({ locale: 'es-ES', viewport: { width: 1280, height: 900 } });
+  chromePg = await ctx.newPage();
+  await chromePg.goto('https://contrataciondelestado.es/wps/portal/licitaciones', { waitUntil: 'domcontentloaded', timeout: 90000 }); await espera(5000);
+  return chromePg;
+}
+async function bajarDocChrome(url, motivo) {
+  const pg = await chrome();
+  let buf;
+  if (motivo === 'detalle') { const r = await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 }); await espera(2000); buf = Buffer.from(await pg.content(), 'utf8'); if (esRechazo(buf.slice(0, 4000).toString('latin1'))) return { rechazo: true }; if (r && r.status() !== 200) return { error: 'HTTP ' + r.status() }; return { buf, tipo: 'text/html' }; }
+  let r = await pg.request.get(url, { timeout: 120000 }); buf = Buffer.from(await r.body());
+  const ini = buf.slice(0, 4000).toString('latin1');
+  if (esRechazo(ini)) return { rechazo: true };
+  if (r.status() !== 200) return { error: 'HTTP ' + r.status() };
+  if (buf.slice(0, 4).toString('latin1') !== '%PDF' && /<html/i.test(ini.slice(0, 2000))) {
+    const l = /href="([^"]+?(?:\.pdf|download|descarga|GetDocument)[^"]*)"/i.exec(buf.toString('utf8'));
+    if (!l) return { error: 'la plataforma enlaza a una página sin PDF' };
+    await espera(PAUSA_DOC);
+    r = await pg.request.get(new URL(l[1].replace(/&amp;/g, '&'), url).toString(), { timeout: 120000 }); buf = Buffer.from(await r.body());
+    if (esRechazo(buf.slice(0, 4000).toString('latin1'))) return { rechazo: true };
+  }
+  if (buf.slice(0, 4).toString('latin1') !== '%PDF') return { error: 'no es un PDF' };
+  if (buf.length > MAX_PDF) return { error: 'supera 25 MB' };
+  return { buf, tipo: 'application/pdf' };
+}
 async function bajarDoc(url, motivo) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: motivo === 'detalle' ? 'text/html' : 'application/pdf, */*' }, redirect: 'follow' });
+  if (process.env.RELEVO_CHROME) return bajarDocChrome(url, motivo);
+  const r = await fetch(url,{ headers: { 'User-Agent': UA, Accept: motivo === 'detalle' ? 'text/html' : 'application/pdf, */*' }, redirect: 'follow' });
   let buf = Buffer.from(await r.arrayBuffer());
   const ini = buf.slice(0, 4000).toString('latin1');
   if (esRechazo(ini)) return { rechazo: true };
@@ -292,7 +324,11 @@ async function main() {
   if (env && !process.env.GITHUB_ACTIONS && modo === '') {
     try {
       const g = await rest(env, 'radar_trabajos?select=estado,updated_at&clave=eq.relevo:github');
-      if (g[0] && Date.now() - Date.parse(g[0].updated_at) < 75 * 60000 && g[0].estado && g[0].estado.codigo === 0) { log('  El relevo lo hace GitHub (sin depender de este PC): la oficina queda de respaldo y no pide nada.'); guardaLog(); process.exit(0); }
+      const fresco = g[0] && Date.now() - Date.parse(g[0].updated_at) < 75 * 60000 && g[0].estado;
+      if (fresco && g[0].estado.codigo === 0) { log('  El relevo lo hace GitHub (sin depender de este PC): la oficina queda de respaldo y no pide nada.'); guardaLog(); process.exit(0); }
+      if (fresco && g[0].estado.codigo === 3) {   // GitHub hace el fichero y las páginas, pero le rechazan los documentos: la oficina solo trae documentos
+        const d = await documentos(env, nube); log('== fin · GitHub hace el relevo; la oficina solo documentos · ' + d.hechos + ' =='); guardaLog(); process.exit(0);
+      }
     } catch (e) {}
   }
   if (env && !nube && (modo === '' || modo === 'siempre')) {
@@ -346,10 +382,10 @@ async function main() {
   let inicioEpisodio = null, docs = { hechos: 0 };
   if (!probar) docs = await documentos(env, nube); // 234: lo que el servidor ha pedido, en cada pasada
   if (modo === 'documentos') { log('== fin · ' + docs.hechos + ' documentos =='); guardaLog(); process.exit(docs.rechazo && !docs.hechos ? 2 : 0); }
-  if (nube) { log('== fin · la nube lee la Plataforma · ' + docs.hechos + ' documentos =='); guardaLog(); process.exit(0); }
+  if (nube) { log('== fin · la nube lee la Plataforma · ' + docs.hechos + ' documentos =='); guardaLog(); process.exit(docs.rechazo ? 3 : 0); }
   if (!probar && modo !== 'siempre') {
     const s = await estadoServidor(env);
-    if (!s.rechazado) { log('  El servidor lee bien la Plataforma: el relevo no pide nada.'); guardaLog(); process.exit(0); }
+    if (!s.rechazado) { log('  El servidor lee bien la Plataforma: el relevo no pide nada.'); guardaLog(); process.exit(docs.rechazo ? 3 : 0); }
     inicioEpisodio = s.desde; log('  El servidor está rechazado desde ' + s.desde + ': el relevo lee.');
   }
   let rechazos = 0, subidas = 0;
@@ -383,6 +419,6 @@ async function main() {
   if (!probar) fs.writeFileSync(ESTADO, JSON.stringify(est, null, 1), 'utf8');
   log(`== fin · ${subidas} páginas subidas${rechazos ? ' · ' + rechazos + ' rechazos' : ''} ==`);
   guardaLog();
-  process.exit(rechazos && !subidas ? 2 : 0);
+  process.exit(rechazos && !subidas ? 2 : (docs.rechazo ? 3 : 0));
 }
 main().catch((e) => { log('ERROR: ' + e.message); guardaLog(); process.exit(1); });
