@@ -5,6 +5,7 @@ name: Relevo
 on:
   schedule:
     - cron: "17 * * * *"
+    - cron: "5 4 * * *"    # histórico de adjudicaciones (24 meses) para la ficha de empresa; los meses ya cargados no se repiten
   workflow_dispatch:
     inputs:
       modo:
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   relevo:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 110
     env:
       TZ: Europe/Madrid
     steps:
@@ -47,13 +48,14 @@ jobs:
           mkdir -p nube/2_RadarObra/relevo nube/2_RadarObra/config
           cp relevo-plataforma.js nube/2_RadarObra/relevo/
           printf 'SUPABASE_SERVICE_KEY=%s\n' "$SUPABASE_SERVICE_KEY" > "$RUNNER_TEMP/radar.env"
+          MODO="${{ inputs.modo }}"; [ "${{ github.event.schedule }}" = "5 4 * * *" ] && MODO="historial"
           set +e
-          RELEVO_ENV="$RUNNER_TEMP/radar.env" NODE_PATH="$PWD/node_modules" xvfb-run -a node nube/2_RadarObra/relevo/relevo-plataforma.js ${{ inputs.modo }} > salida.txt 2>&1
+          RELEVO_ENV="$RUNNER_TEMP/radar.env" NODE_PATH="$PWD/node_modules" xvfb-run -a node nube/2_RadarObra/relevo/relevo-plataforma.js $MODO > salida.txt 2>&1
           COD=$?
           set -e
           rm -f "$RUNNER_TEMP/radar.env"
           cat salida.txt
-          if [ -z "${{ inputs.modo }}" ]; then
+          if [ -z "$MODO" ]; then
             curl -s -o /dev/null -X POST "https://bnuswxowodnlejkjanmt.supabase.co/rest/v1/radar_trabajos?on_conflict=clave" \
               -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "Content-Type: application/json" \
               -H "Prefer: resolution=merge-duplicates,return=minimal" \
