@@ -1,0 +1,32 @@
+# OFILIC · PLAN B de la Plataforma desde la nube (09-12-2026). De momento solo PRUEBA (--verificar: 2 fichas, no sube nada).
+# Si la Plataforma deja entrar desde GitHub, se le añadirá la clave de la base (secreto) y hará lo mismo que la oficina.
+name: Plan B Plataforma
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: "Argumentos (por defecto --verificar)"
+        default: "--verificar"
+permissions:
+  contents: read
+jobs:
+  planb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Chrome de verdad
+        run: |
+          npm init -y >/dev/null
+          npm install playwright@1 --no-audit --no-fund
+          npx playwright install --with-deps chrome
+      - name: Plan B
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          mkdir -p relevo && cp relevo-web.js relevo/
+          xvfb-run -a node relevo/relevo-web.js ${{ inputs.args }} || true
+          echo '```' >> $GITHUB_STEP_SUMMARY; cat relevo/ultimo-relevo-web.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
