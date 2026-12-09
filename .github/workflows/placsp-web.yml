@@ -55,3 +55,5 @@ jobs:
               -d "{\"clave\":\"planb:github\",\"estado\":{\"codigo\":$COD,\"run\":\"${{ github.run_id }}\"},\"updated_at\":\"$(date -u +%FT%TZ)\"}"
           fi
           echo '```' >> $GITHUB_STEP_SUMMARY; cat relevo/ultimo-relevo-web.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+          # rechazo de la Plataforma en una pasada programada: sale en rojo para que avise el vigía (la oficina sigue de respaldo)
+          if [ -z "${{ inputs.args }}" ] && grep -qiE "RECHAZ" relevo/ultimo-relevo-web.txt; then exit 1; fi

@@ -60,3 +60,5 @@ jobs:
               -d "{\"clave\":\"relevo:github\",\"estado\":{\"codigo\":$COD,\"run\":\"${{ github.run_id }}\"},\"updated_at\":\"$(date -u +%FT%TZ)\"}"
           fi
           { echo '```'; tail -n 40 salida.txt; echo "código de salida: $COD"; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          # 0 = bien · 3 = solo los documentos rechazados (la oficina los trae) · otro = fallo: la pasada sale en rojo y avisa el vigía
+          if [ "$COD" != "0" ] && [ "$COD" != "3" ]; then exit 1; fi
