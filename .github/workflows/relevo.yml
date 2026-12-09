@@ -43,6 +43,8 @@ jobs:
       - name: Relevo
         env:
           RELEVO_CHROME: "1"
+          RELEVO_ZIP_MIN: "50"
+          RELEVO_HIST_MAX: "2"
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           mkdir -p nube/2_RadarObra/relevo nube/2_RadarObra/config
