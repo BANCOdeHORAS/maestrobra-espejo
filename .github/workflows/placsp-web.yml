@@ -47,4 +47,11 @@ jobs:
           ARGS="${{ inputs.args }}"; [ -z "$ARGS" ] && ARGS="--vigilante --max=150"
           if [ -z "$SUPABASE_SERVICE_KEY" ] && [ "$ARGS" = "${ARGS/--verificar/}" ]; then echo "Falta el secreto SUPABASE_SERVICE_KEY: paso a --verificar"; ARGS="--verificar"; fi
           xvfb-run -a node relevo/relevo-web.js $ARGS || true
+          if [ -z "${{ inputs.args }}" ] && [ -n "$SUPABASE_SERVICE_KEY" ]; then
+            COD=0; grep -qiE "RECHAZ|no se ha podido|Chrome no" relevo/ultimo-relevo-web.txt && COD=2
+            curl -s -o /dev/null -X POST "https://bnuswxowodnlejkjanmt.supabase.co/rest/v1/radar_trabajos?on_conflict=clave" \
+              -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "Content-Type: application/json" \
+              -H "Prefer: resolution=merge-duplicates,return=minimal" \
+              -d "{\"clave\":\"planb:github\",\"estado\":{\"codigo\":$COD,\"run\":\"${{ github.run_id }}\"},\"updated_at\":\"$(date -u +%FT%TZ)\"}"
+          fi
           echo '```' >> $GITHUB_STEP_SUMMARY; cat relevo/ultimo-relevo-web.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY

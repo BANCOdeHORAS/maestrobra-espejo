@@ -1,0 +1,56 @@
+# OFILIC · RELEVO DE LA PLATAFORMA desde la nube (09-12-2026). Lo que hacía el PC de la oficina cada hora:
+# fichero mensual oficial (ZIP) una vez al día, documentos que pide el servidor, Navarra y páginas ATOM si el servidor está rechazado.
+# Mismo programa (relevo-plataforma.js). Si GitHub pasa bien, la oficina no hace nada; si falla, la oficina sigue de respaldo.
+name: Relevo
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "Modo (vacío = pasada normal; probar, documentos, base, siempre)"
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: relevo
+  cancel-in-progress: false
+jobs:
+  relevo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Memoria de pasadas anteriores
+        uses: actions/cache@v4
+        with:
+          path: |
+            nube/2_RadarObra/relevo/estado.json
+            nube/2_RadarObra/relevo/relevo.log
+          key: relevo-${{ github.run_id }}
+          restore-keys: relevo-
+      - name: Relevo
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          mkdir -p nube/2_RadarObra/relevo nube/2_RadarObra/config
+          cp relevo-plataforma.js nube/2_RadarObra/relevo/
+          printf 'SUPABASE_SERVICE_KEY=%s\n' "$SUPABASE_SERVICE_KEY" > "$RUNNER_TEMP/radar.env"
+          set +e
+          RELEVO_ENV="$RUNNER_TEMP/radar.env" node nube/2_RadarObra/relevo/relevo-plataforma.js ${{ inputs.modo }} > salida.txt 2>&1
+          COD=$?
+          set -e
+          rm -f "$RUNNER_TEMP/radar.env"
+          cat salida.txt
+          if [ -z "${{ inputs.modo }}" ]; then
+            curl -s -o /dev/null -X POST "https://bnuswxowodnlejkjanmt.supabase.co/rest/v1/radar_trabajos?on_conflict=clave" \
+              -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H "Content-Type: application/json" \
+              -H "Prefer: resolution=merge-duplicates,return=minimal" \
+              -d "{\"clave\":\"relevo:github\",\"estado\":{\"codigo\":$COD,\"run\":\"${{ github.run_id }}\"},\"updated_at\":\"$(date -u +%FT%TZ)\"}"
+          fi
+          { echo '```'; tail -n 40 salida.txt; echo "código de salida: $COD"; echo '```'; } >> $GITHUB_STEP_SUMMARY
