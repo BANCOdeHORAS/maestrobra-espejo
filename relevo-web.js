@@ -107,6 +107,13 @@ async function yaEstan(filas) {
 (async () => {
   const st = leerEstado(); st.hechos = st.hechos || {};
   const max = Number(arg('max', 120));
+  // 09-12-2026 · la nube (GitHub) es la principal; la oficina solo actúa de respaldo si GitHub no ha pasado bien en las últimas 5 h
+  if (tiene('vigilante') && !process.env.GITHUB_ACTIONS) {
+    try {
+      const g = await (await fetch(SB + '/rest/v1/radar_trabajos?select=estado,updated_at&clave=eq.planb:github', { headers: cab() })).json();
+      if (g[0] && Date.now() - Date.parse(g[0].updated_at) < 5 * 36e5 && g[0].estado && g[0].estado.codigo === 0) { log('El plan B lo hace GitHub (sin depender de este PC): la oficina queda de respaldo.'); return; }
+    } catch (e) {}
+  }
   // 1 · ¿hace falta?
   let lm = null; try { lm = await cabeceraOficial(); } catch (e) { log('No se ha podido mirar el fichero oficial: ' + e.message); }
   const horas = lm ? (Date.now() - lm.getTime()) / 36e5 : null;
