@@ -194,13 +194,17 @@ const ZIPS = {
   placsp_main: (m) => `https://contrataciondelestado.es/sindicacion/sindicacion_643/licitacionesPerfilesContratanteCompleto3_${m}.zip`,
   platforms_aggregated: (m) => `https://contrataciondelestado.es/sindicacion/sindicacion_1044/PlataformasAgregadasSinMenores_${m}.zip`
 };
+// 09-12-2026 · los ficheros mensuales antiguos son grandes y desde GitHub bajan despacio: se escriben a disco según llegan
+// (sin cargarlos en memoria) y con un tope propio (RELEVO_ZIP_MIN, 20 min por defecto; en GitHub 50).
 async function bajarAFichero(url, destino) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA } });
+  const min = Number(process.env.RELEVO_ZIP_MIN || 20);
+  const r = await fetchSinTope(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(min * 60000) });
   if (r.status !== 200) return { http: r.status };
-  const b = Buffer.from(await r.arrayBuffer());
-  if (esRechazo(b.slice(0, 4000).toString('latin1'))) return { http: r.status, rechazo: true };
-  fs.writeFileSync(destino, b);
-  return { http: 200, bytes: b.length };
+  const { Readable } = require('stream'), { pipeline } = require('stream/promises');
+  await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(destino));
+  const fd = fs.openSync(destino, 'r'), ini = Buffer.alloc(4000), n = fs.readSync(fd, ini, 0, 4000, 0); fs.closeSync(fd);
+  if (esRechazo(ini.slice(0, n).toString('latin1'))) { try { fs.unlinkSync(destino); } catch (e) {} return { http: r.status, rechazo: true }; }
+  return { http: 200, bytes: fs.statSync(destino).size };
 }
 function* entradasZip(fichero) {
   const fd = fs.openSync(fichero, 'r'), tam = fs.fstatSync(fd).size;
@@ -264,7 +268,9 @@ async function refrescarHist(env) {
 async function historialDeMes(env, canal, mes, desde, hasta, cargados) {
   if (cargados && cargados.has(canal + '|' + mes)) { log(`  ${canal} ${mes}: ya estaba cargado, se salta`); return { paginas: 0, filas: 0, saltado: true }; }
   const tmp = path.join(os.tmpdir(), `relevohist-${canal}-${mes}.zip`);
-  const b = await bajarAFichero(ZIPS[canal](mes), tmp);
+  let b;
+  try { b = await bajarAFichero(ZIPS[canal](mes), tmp); }
+  catch (x) { try { fs.unlinkSync(tmp); } catch (y) {} log(`  ${canal} ${mes}: no se pudo bajar el fichero mensual (${x.message}); se reintenta otro día.`); return { paginas: 0, filas: 0, fallo: true }; }
   if (b.rechazo) { log(`  ${canal} ${mes}: la Plataforma rechaza el fichero mensual.`); return { paginas: 0, filas: 0, rechazo: true }; }
   if (b.http !== 200) { log(`  ${canal} ${mes}: no hay fichero mensual (HTTP ${b.http}).`); return { paginas: 0, filas: 0 }; }
   const hastaT = (hasta && hasta.length === 10) ? hasta + 'T23:59:59' : hasta;
@@ -354,10 +360,18 @@ async function main() {
     let cargados = new Set();
     try { const ya = await rest(env, 'radar_hist_meses?select=fuente,mes'); cargados = new Set((ya || []).map((x) => x.fuente + '|' + x.mes)); } catch (e) {}
     log(`  histórico de obra para la ficha de empresa: de ${desde} a ${hasta} (sindicaciones 643 y 1044) · ${cargados.size} meses ya cargados`);
-    let paginas = 0, filas = 0, saltados = 0, rech = false;
+    let paginas = 0, filas = 0, saltados = 0, rech = false, hechos = 0;
+    const maxMeses = Number(process.env.RELEVO_HIST_MAX || 99);   // 09-12-2026 · en GitHub, pocos meses por día (los grandes tardan)
     for (const canal of Object.keys(CANALES)) {
-      for (const mes of mesesEntre(desde, hasta)) { const r = await historialDeMes(env, canal, mes, desde, hasta, cargados); paginas += r.paginas; filas += r.filas; if (r.saltado) saltados++; if (r.rechazo) { rech = true; break; } }
+      for (const mes of mesesEntre(desde, hasta)) {
+        if (hechos >= maxMeses) break;
+        const r = await historialDeMes(env, canal, mes, desde, hasta, cargados); paginas += r.paginas; filas += r.filas;
+        if (r.saltado) saltados++; else hechos++;
+        if (r.rechazo) { rech = true; break; }
+      }
+      if (rech || hechos >= maxMeses) break;
     }
+    if (hechos >= maxMeses) log(`  tope de ${maxMeses} meses por pasada: el resto, en las próximas.`);
     if (filas) await refrescarHist(env);
     log(`== fin · histórico · ${paginas} páginas · ${filas} adjudicaciones · ${saltados} meses ya estaban${rech ? ' · la Plataforma rechazó: se reintenta en la próxima pasada' : ''} ==`); guardaLog(); process.exit(0);
   }
