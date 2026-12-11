@@ -3,7 +3,7 @@
 MaestrObra · ESPEJO EN GITHUB PAGES (26-10-2026, B2)
 
 Lo ejecuta GitHub (Actions) cada media hora. Copia la web publicada en Cloudflare a GitHub Pages
-(app.mandobra.es), que va por otra red (Fastly) y no cae cuando LaLiga hace bloquear Cloudflare en España.
+(reserva.maestrobra.es), que va por otra red (Fastly) y no cae cuando LaLiga hace bloquear Cloudflare en España.
 GitHub está fuera de España, así que puede leer la web aunque aquí esté bloqueada.
 
   1) Lee /espejo-lista.json de la web publicada (la escribe PUBLICAR.bat): versión y archivos con su huella.
@@ -11,7 +11,7 @@ GitHub está fuera de España, así que puede leer la web aunque aquí esté blo
   3) Cambia en las páginas las librerías de Cloudflare / jsDelivr por copias en /lib/vendor/ (como espejo.py).
   4) Deja la web lista en ./sitio para que GitHub la publique, con el CNAME del dominio.
 
-Variables: ORIGEN (web o carpeta deploy local para probar), DOMINIO (app.mandobra.es), SALIDA (sitio).
+Variables: ORIGEN (web o carpeta deploy local para probar), DOMINIO (reserva.maestrobra.es), SALIDA (sitio).
   python construir-espejo.py hace-falta   -> escribe hace_falta=si|no en $GITHUB_OUTPUT (versión distinta)
   python construir-espejo.py              -> construye ./sitio
 """
@@ -19,7 +19,7 @@ import hashlib, json, os, re, shutil, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 ORIGEN = os.environ.get("ORIGEN", "https://mandobra.salvador-4f1.workers.dev").rstrip("/")
-DOMINIO = os.environ.get("DOMINIO", "app.mandobra.es")
+DOMINIO = os.environ.get("DOMINIO", "reserva.maestrobra.es")
 SALIDA = Path(os.environ.get("SALIDA", "sitio"))
 LOCAL = not ORIGEN.startswith("http")
 
