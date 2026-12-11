@@ -4,14 +4,14 @@
    Corre en GitHub cada mañana y después de cada publicación, AUNQUE EL ORDENADOR DE LA OFICINA ESTÉ APAGADO.
    Solo LEE. No usa la clave de servicio de la base: solo la clave pública de la web y el token de Cloudflare.
      1. Web principal (Cloudflare, con el token de servicio): version.json y TODAS las páginas responden.
-     2. Copia de reserva (app.mandobra.es): tiene la misma versión que la principal.
+     2. Copia de reserva (reserva.maestrobra.es): tiene la misma versión que la principal.
      3. Navegadores de verdad (Chrome, Firefox, Safari de iPhone, Chrome de Android): cada app abre sin errores.
      4. Sin cuenta no se ve nada privado en la base (como la fase 1 del aislamiento).
    Si algo falla, la ejecución sale en rojo y GitHub manda un correo. El resumen sale en la propia ejecución.
    ===================================================================== */
 const fs = require('fs');
 const PRINCIPAL = 'https://mandobra.salvador-4f1.workers.dev';
-const RESERVA = 'https://app.mandobra.es';
+const RESERVA = 'https://reserva.maestrobra.es';
 const BASE = 'https://bnuswxowodnlejkjanmt.supabase.co';
 const PUBLICA = 'sb_publishable_Qq4YyiuAFXKxZ_pEUng9qQ_rJpMxK4c';   // la que lleva cualquier navegador: es pública
 const APPS = ['index.html', 'radar/index.html', 'cert/index.html', 'contrato/index.html', 'panel/index.html', 'planificobra/index.html',
@@ -52,7 +52,7 @@ async function web() {
   else bien.push('Web principal: las ' + paginas.length + ' páginas abren');
   const e = await pedir(RESERVA + '/version.json?z=' + Date.now());
   let ve = null; try { ve = JSON.parse(e.texto).version; } catch (x) {}
-  if (!ve) graves.push('Copia de reserva (app.mandobra.es): no contesta (' + e.status + ')');
+  if (!ve) graves.push('Copia de reserva (reserva.maestrobra.es): no contesta (' + e.status + ')');
   else if (ve !== R.version) avisos.push('Copia de reserva con otra versión (' + ve + ' frente a ' + R.version + '): se pondrá al día en la siguiente vuelta del Espejo');
   else bien.push('Copia de reserva: misma versión');
 }
