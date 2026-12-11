@@ -12,6 +12,7 @@
 const fs = require('fs');
 const PRINCIPAL = 'https://mandobra.salvador-4f1.workers.dev';
 const RESERVA = 'https://reserva.maestrobra.es';
+const RESERVA_ANTES = 'https://app.mandobra.es';   // 11-12-2026: mientras dura el cambio de direcciones vale cualquiera de las dos
 const BASE = 'https://bnuswxowodnlejkjanmt.supabase.co';
 const PUBLICA = 'sb_publishable_Qq4YyiuAFXKxZ_pEUng9qQ_rJpMxK4c';   // la que lleva cualquier navegador: es pública
 const APPS = ['index.html', 'radar/index.html', 'cert/index.html', 'contrato/index.html', 'panel/index.html', 'planificobra/index.html',
@@ -50,8 +51,9 @@ async function web() {
   }
   if (malas.length) graves.push('Web principal: ' + malas.length + ' página(s) no abren: ' + malas.slice(0, 10).join(', '));
   else bien.push('Web principal: las ' + paginas.length + ' páginas abren');
-  const e = await pedir(RESERVA + '/version.json?z=' + Date.now());
+  let e = await pedir(RESERVA + '/version.json?z=' + Date.now());
   let ve = null; try { ve = JSON.parse(e.texto).version; } catch (x) {}
+  if (!ve) { e = await pedir(RESERVA_ANTES + '/version.json?z=' + Date.now()); try { ve = JSON.parse(e.texto).version; } catch (x) {} }
   if (!ve) graves.push('Copia de reserva (reserva.maestrobra.es): no contesta (' + e.status + ')');
   else if (ve !== R.version) avisos.push('Copia de reserva con otra versión (' + ve + ' frente a ' + R.version + '): se pondrá al día en la siguiente vuelta del Espejo');
   else bien.push('Copia de reserva: misma versión');
