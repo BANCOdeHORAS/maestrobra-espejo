@@ -3,16 +3,20 @@
    OFILIC · COMPROBACIÓN DESDE LA NUBE (GitHub Actions, 07-12-2026)
    Corre en GitHub cada mañana y después de cada publicación, AUNQUE EL ORDENADOR DE LA OFICINA ESTÉ APAGADO.
    Solo LEE. No usa la clave de servicio de la base: solo la clave pública de la web y el token de Cloudflare.
-     1. Web principal (Cloudflare, con el token de servicio): version.json y TODAS las páginas responden.
+     1. Web principal (app.mandobra.es, en Cloudflare, con el token de servicio): version.json y TODAS las páginas responden.
+        RadarObra en su dirección (app.radarobra.es) y la dirección antigua (…workers.dev) sirven esa misma versión.
      2. Copia de reserva (reserva.maestrobra.es): tiene la misma versión que la principal.
      3. Navegadores de verdad (Chrome, Firefox, Safari de iPhone, Chrome de Android): cada app abre sin errores.
      4. Sin cuenta no se ve nada privado en la base (como la fase 1 del aislamiento).
    Si algo falla, la ejecución sale en rojo y GitHub manda un correo. El resumen sale en la propia ejecución.
    ===================================================================== */
 const fs = require('fs');
-const PRINCIPAL = 'https://mandobra.salvador-4f1.workers.dev';
+// 11-12-2026 · direcciones con nombre propio: la principal es app.mandobra.es (RadarObra en app.radarobra.es);
+// la antigua (…workers.dev) sigue abierta y debe servir lo mismo.
+const PRINCIPAL = 'https://app.mandobra.es';
+const RADAR = 'https://app.radarobra.es';
+const ANTIGUA = 'https://mandobra.salvador-4f1.workers.dev';
 const RESERVA = 'https://reserva.maestrobra.es';
-const RESERVA_ANTES = 'https://app.mandobra.es';   // 11-12-2026: mientras dura el cambio de direcciones vale cualquiera de las dos
 const BASE = 'https://bnuswxowodnlejkjanmt.supabase.co';
 const PUBLICA = 'sb_publishable_Qq4YyiuAFXKxZ_pEUng9qQ_rJpMxK4c';   // la que lleva cualquier navegador: es pública
 const APPS = ['index.html', 'radar/index.html', 'cert/index.html', 'contrato/index.html', 'panel/index.html', 'planificobra/index.html',
@@ -51,9 +55,14 @@ async function web() {
   }
   if (malas.length) graves.push('Web principal: ' + malas.length + ' página(s) no abren: ' + malas.slice(0, 10).join(', '));
   else bien.push('Web principal: las ' + paginas.length + ' páginas abren');
-  let e = await pedir(RESERVA + '/version.json?z=' + Date.now());
+  // RadarObra en su dirección y la dirección antigua: misma versión (van por la misma puerta de Cloudflare)
+  for (const [nombre, dir, grave] of [['RadarObra (app.radarobra.es)', RADAR, true], ['Dirección antigua (workers.dev)', ANTIGUA, false]]) {
+    const o = await pedir(dir + '/version.json?z=' + Date.now(), CF); let vo = null; try { vo = JSON.parse(o.texto).version; } catch (x) {}
+    if (vo === R.version) bien.push(nombre + ': misma versión');
+    else (grave ? graves : avisos).push(nombre + ': ' + (vo ? 'sirve otra versión (' + vo + ')' : 'no contesta bien (' + o.status + ')'));
+  }
+  const e = await pedir(RESERVA + '/version.json?z=' + Date.now());
   let ve = null; try { ve = JSON.parse(e.texto).version; } catch (x) {}
-  if (!ve) { e = await pedir(RESERVA_ANTES + '/version.json?z=' + Date.now()); try { ve = JSON.parse(e.texto).version; } catch (x) {} }
   if (!ve) graves.push('Copia de reserva (reserva.maestrobra.es): no contesta (' + e.status + ')');
   else if (ve !== R.version) avisos.push('Copia de reserva con otra versión (' + ve + ' frente a ' + R.version + '): se pondrá al día en la siguiente vuelta del Espejo');
   else bien.push('Copia de reserva: misma versión');
