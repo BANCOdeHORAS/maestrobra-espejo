@@ -21,7 +21,9 @@ const GUARDAR = Math.max(3, Number(arg('--guardar')) || 30);
 // 26-10-2026 · Solo lo imprescindible (decisión de Salva): fuera las tablas del radar que salen de los datos abiertos de
 // la Plataforma de Contratación y se vuelven a cargar (licitaciones, adjudicatarias, historial de empresas) y las copias
 // de seguridad puntuales (tablas que acaban en _copia_AAAAMMDD). Con --todo se copia todo.
-const SALTAR = TODO ? [] : ['radar_lista', 'radar_lista_hist', 'radar_licitaciones', 'radar_adjudicatarias', 'radar_indice',
+// 12-12-2026 · + radar_lista_src: la vista de la lista del radar (se recalcula sola cada 10 minutos); por lenta se cortaba por
+// tiempo y la copia salía «fallada» (12-12, 03:23). No hace falta para recuperar nada. (Igual que la copia de la oficina.)
+const SALTAR = TODO ? [] : ['radar_lista', 'radar_lista_src', 'radar_lista_hist', 'radar_licitaciones', 'radar_adjudicatarias', 'radar_indice',
   'radar_empresa_todas', 'radar_empresa_adj', 'radar_empresa_hist'];
 const esCopiaPuntual = n => !TODO && /_copia_\d{8}$/.test(n);
 // 04-12-2026 (blindaje, fase 2): las claves internas NO se copian a Drive en claro, ni con --todo. Tras una pérdida
