@@ -137,7 +137,8 @@ async function yaEstan(filas) {
   // 23-12-2026 (Salva: «no jugarnos los accesos forzando») · si la Plataforma nos cerró la puerta hace poco, NO se vuelve a
   // llamar hasta que pase la pausa (48 h). Vale para la nube y para la oficina: la pausa está en la base («planb:pausa»).
   // Ojo con las palabras de este aviso: el flujo de GitHub busca «RECHAZ» para salir en rojo; aquí no tiene que salir.
-  if (tiene('vigilante')) {
+  // También frena las pruebas («--verificar», que es lo que lanza el vigía tres veces al día). Solo «--forzar» se la salta.
+  if (!tiene('forzar')) {
     try {
       const p = await (await fetch(SB + '/rest/v1/radar_trabajos?select=estado&clave=eq.planb:pausa', { headers: cab() })).json();
       const h = p[0] && p[0].estado && p[0].estado.hasta ? Date.parse(p[0].estado.hasta) : 0;
