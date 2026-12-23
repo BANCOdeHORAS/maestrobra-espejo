@@ -134,6 +134,16 @@ async function yaEstan(filas) {
       if (g[0] && Date.now() - Date.parse(g[0].updated_at) < 5 * 36e5 && g[0].estado && g[0].estado.codigo === 0) { log('El plan B lo hace GitHub (sin depender de este PC): la oficina queda de respaldo.'); return; }
     } catch (e) {}
   }
+  // 23-12-2026 (Salva: «no jugarnos los accesos forzando») · si la Plataforma nos cerró la puerta hace poco, NO se vuelve a
+  // llamar hasta que pase la pausa (48 h). Vale para la nube y para la oficina: la pausa está en la base («planb:pausa»).
+  // Ojo con las palabras de este aviso: el flujo de GitHub busca «RECHAZ» para salir en rojo; aquí no tiene que salir.
+  if (tiene('vigilante')) {
+    try {
+      const p = await (await fetch(SB + '/rest/v1/radar_trabajos?select=estado&clave=eq.planb:pausa', { headers: cab() })).json();
+      const h = p[0] && p[0].estado && p[0].estado.hasta ? Date.parse(p[0].estado.hasta) : 0;
+      if (h > Date.now()) { log('EN PAUSA hasta el ' + new Date(h).toLocaleString('es-ES') + ': la Plataforma no nos dejó entrar el ' + new Date(p[0].estado.desde).toLocaleString('es-ES') + '. No se la llama; las licitaciones siguen entrando por el fichero oficial.'); return; }
+    } catch (e) {}
+  }
   // 1 · ¿hace falta?
   let lm = null; try { lm = await cabeceraOficial(); } catch (e) { log('No se ha podido mirar el fichero oficial: ' + e.message); }
   const horas = lm ? (Date.now() - lm.getTime()) / 36e5 : null;
@@ -141,7 +151,9 @@ async function yaEstan(filas) {
   const hasta = await datosHasta();
   const horasDatos = hasta ? (Date.now() - hasta.getTime()) / 36e5 : null;
   if (hasta) log('Lo más reciente que trae el fichero: ' + hasta.toLocaleString('es-ES') + ' · hace ' + Math.round(horasDatos) + ' h');
-  const ficheroBien = horas != null && horas < 30 && (horasDatos == null || horasDatos < 36);
+  // 23-12-2026 · con el fichero VIVO (actualizado en las últimas 30 h) se espera aunque lo que trae vaya con un día de retraso:
+  // el margen de lo que trae pasa de 36 a 72 h. Antes el plan B saltaba con 41 h de retraso estando el fichero al día.
+  const ficheroBien = horas != null && horas < 30 && (horasDatos == null || horasDatos < 72);
   if (tiene('vigilante') && ficheroBien) {
     log('El fichero oficial va bien: el plan B no hace falta.');
     await apuntar({ activo: false, cabecera: lm.toISOString(), datos_hasta: hasta && hasta.toISOString(), comprobado: new Date().toISOString() }); return;
@@ -340,6 +352,10 @@ async function yaEstan(filas) {
   guardarEstado(st);
   resumen.fin = new Date().toISOString(); resumen.quedan = Math.max(0, pendientes.length - resumen.leidas - resumen.errores);
   if (!verificar && !tiene('verificar-cambios')) await apuntar(resumen);
+  // 23-12-2026 · nos han cerrado la puerta: 48 h sin llamar (ni la nube ni la oficina)
+  if (resumen.rechazo) { try { const ahora = new Date(), hasta = new Date(ahora.getTime() + 48 * 36e5);
+    await fetch(SB + '/rest/v1/radar_trabajos?on_conflict=clave', { method: 'POST', headers: cab({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ clave: 'planb:pausa', estado: { desde: ahora.toISOString(), hasta: hasta.toISOString(), quien: process.env.GITHUB_ACTIONS ? 'nube' : 'oficina' }, updated_at: ahora.toISOString() }) });
+    log('  Pausa de 48 h: no se vuelve a llamar a la Plataforma hasta el ' + hasta.toLocaleString('es-ES')); } catch (e) {} }
   log('RESULTADO: ' + (resumen.rechazo ? 'PARADO POR RECHAZO · ' : '') + 'listadas ' + resumen.listadas + ' · ya estaban ' + resumen.ya_estaban + ' · leídas ' + resumen.leidas + ' · subidas ' + resumen.subidas + ' · errores ' + resumen.errores + ' · quedan ' + resumen.quedan +
     (resumen.cambios_listadas != null ? ' · CAMBIOS: detectados ' + (resumen.cambios_detectados || 0) + ' · leídos ' + (resumen.cambios_leidos || 0) + ' · subidos ' + (resumen.cambios_subidos || 0) + ' · quedan ' + (resumen.cambios_quedan || 0) : ''));
   process.exit(resumen.rechazo ? 2 : 0);
