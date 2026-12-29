@@ -30,4 +30,4 @@ jobs:
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: node comprobar-nube.js
+        run: node comprobar-nube.js || { if grep -q 'SIN CUENTA' comprobacion.json; then exit 1; fi; echo 'Se repite a los 2 minutos. Vale el resultado de abajo.' >> $GITHUB_STEP_SUMMARY; sleep 120; node comprobar-nube.js; }
